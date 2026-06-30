@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Reminder App</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --background: #f3f4f6;
+            --surface: #ffffff;
+            --text: #1f2937;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--background);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            background: var(--surface);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            width: 100%;
+            max-width: 450px;
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 1.75rem;
+            text-align: center;
+            color: var(--primary);
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        label {
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+
+        input {
+            padding: 0.75rem;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 1rem;
+        }
+
+        input:focus {
+            outline: 2px solid var(--primary);
+        }
+
+        button {
+            width: 100%;
+            padding: 0.75rem;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: #4338ca;
+        }
+
+        .reminder-list {
+            margin-top: 1.5rem;
+            border-top: 1px solid #e5e7eb;
+            padding-top: 1rem;
+        }
+
+        .reminder-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem;
+            background: #f9fafb;
+            border-radius: 6px;
+            margin-bottom: 0.5rem;
+            border-left: 4px solid var(--primary);
+        }
+
+        .reminder-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .reminder-time {
+            font-size: 0.75rem;
+            color: #6b7280;
+        }
+
+        .delete-btn {
+            background: #ef4444;
+            color: white;
+            border: none;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            width: auto;
+            font-size: 0.875rem;
+        }
+
+        .delete-btn:hover {
+            background: #dc2626;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🔔 Remind Me</h1>
+    
+    <div class="input-group">
+        <label for="task">What do you want to be reminded of?</label>
+        <input type="text" id="task" placeholder="e.g., Drink water, Call Mom...">
+    </div>
+    
+    <div class="input-group">
+        <label for="time">When?</label>
+        <input type="datetime-local" id="time">
+    </div>
+    
+    <button onclick="addReminder()">Set Reminder</button>
+
+    <div class="reminder-list" id="reminderList">
+        </div>
+</div>
+
+<script>
+    let reminders = [];
+
+    // Request notification permission on load
+    if (Notification.permission !== "granted") {
+        Notification.requestPermission();
+    }
+
+    function addReminder() {
+        const taskInput = document.getElementById('task');
+        const timeInput = document.getElementById('time');
+
+        if (!taskInput.value || !timeInput.value) {
+            alert('Please fill out both the task and the time!');
+            return;
+        }
+
+        const reminderTime = new Date(timeInput.value).getTime();
+        const currentTime = new Date().getTime();
+
+        if (reminderTime < currentTime) {
+            alert('You cannot set a reminder for a past time!');
+            return;
+        }
+
+        const reminder = {
+            id: Date.now(),
+            task: taskInput.value,
+            time: timeInput.value,
+            timestamp: reminderTime
+        };
+
+        reminders.push(reminder);
+        
+        // Schedule the alarm/notification
+        const timeDifference = reminderTime - currentTime;
+        setTimeout(() => {
+            triggerReminder(reminder.task, reminder.id);
+        }, timeDifference);
+
+        // Reset inputs and refresh UI
+        taskInput.value = '';
+        timeInput.value = '';
+        renderReminders();
+    }
+
+    function renderReminders() {
+        const list = document.getElementById('reminderList');
+        list.innerHTML = '';
+
+        // Sort reminders so the earliest one shows first
+        reminders.sort((a, b) => a.timestamp - b.timestamp);
+
+        reminders.forEach(rem => {
+            const formattedTime = new Date(rem.time).toLocaleString();
+            list.innerHTML += `
+                <div class="reminder-item" id="rem-${rem.id}">
+                    <div class="reminder-info">
+                        <strong>${rem.task}</strong>
+                        <span class="reminder-time">📅 ${formattedTime}</span>
+                    </div>
+                    <button class="delete-btn" onclick="deleteReminder(${rem.id})">Delete</button>
+                </div>
+            `;
+        });
+    }
+
+    function triggerReminder(task, id) {
+        // Play an alert sound
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioContext.createOscillator();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(440, audioContext.currentTime); // A4 note
+        oscillator.connect(audioContext.destination);
+        oscillator.start();
+        oscillator.stop(audioContext.currentTime + 1); // Play for 1 second
+
+        // Show Browser Notification if allowed
+        if (Notification.permission === "granted") {
+            new Notification("⏰ Reminder!", { body: task });
+        } else {
+            alert(`⏰ REMINDER: ${task}`);
+        }
+
+        // Remove from list after triggering
+        deleteReminder(id);
+    }
+
+    function deleteReminder(id) {
+        reminders = reminders.filter(rem => rem.id !== id);
+        renderReminders();
+    }
+</script>
+
+</body>
+</html>
